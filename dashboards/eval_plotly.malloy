@@ -1,0 +1,22 @@
+
+##! experimental.givens
+import "../Flights.malloy"
+
+#" Compare alert precision by airport.
+# artifact { title="Model Comparison - Plotly" }
+query: evaluation is flights -> {
+    where:
+        carrier ~ $AIRLINE,
+        origin ~ $AIRPORT,
+        distance ~ $DIST
+
+    group_by: origin
+
+    aggregate:
+        evaluated_flights,
+        precision_a,
+        precision_b,
+        precision_gap
+
+    order_by: precision_b desc
+}

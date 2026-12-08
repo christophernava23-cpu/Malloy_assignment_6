@@ -1,0 +1,3 @@
+import "flights.malloy"
+run: flights -> model_comparison
+run: flights -> model_by_airport

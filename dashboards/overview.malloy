@@ -1,0 +1,49 @@
+
+##! experimental.givens
+import "../Flights.malloy"
+
+#" Compare two late-arrival prediction rules.
+
+# artifact { title="NYC Flight Model Evaluation" } dashboard { columns=6 }
+query: overview is flights -> {
+    where:
+        carrier ~ $AIRLINE,
+        origin ~ $AIRPORT,
+        distance ~ $DIST
+
+    # colspan=2
+    aggregate: evaluated_flights
+
+    # colspan=2
+    aggregate: precision_a, precision_b
+
+    # colspan=2
+    aggregate: recall_a, recall_b
+
+    # colspan=2
+    aggregate: f1_a, f1_b
+
+    # colspan=2
+    aggregate: precision_gap, recall_gap, f1_gap
+
+    # colspan=3
+    # bar_chart { title="Which model gives more reliable alerts?" }
+    nest: precision_by_airport is {
+        group_by: origin
+        # y
+        aggregate: precision_a, precision_b
+        order_by: precision_b desc
+    }
+
+    # colspan=3
+    # bar_chart { title="Which model catches more late flights?" }
+    nest: recall_by_airport is {
+        group_by: origin
+        # y
+        aggregate: recall_a, recall_b
+        order_by: recall_a desc
+    }
+
+    # colspan=6
+    nest: model_by_airport
+}

@@ -1,0 +1,72 @@
+##! experimental.givens
+#" NYC flight analysis 2025-2026
+source: flights is duckdb.table('https://raw.githubusercontent.com/christophernava23-cpu/Malloy_assignment_4/main/nyc_flights_2025_2026.parquet') extend {
+
+    dimension:
+        #" Arrival delay greater than 15 minutes
+        is_late is arr_delay > 15
+        route is concat(origin, ' to ', dest)
+        yr is `year`
+        
+    measure:
+        total_flights is count()
+
+        #" Average departure delay in minutes
+        avg_delay is dep_delay.avg()
+
+        late_flights is total_flights { where: is_late }
+
+        # percent
+        pct_late is late_flights / total_flights
+
+    # bar_chart
+    view: by_airline is {
+        group_by: carrier
+        aggregate: total_flights
+    }
+
+    # bar_chart
+    view: by_airport is {
+        group_by: origin
+        aggregate: avg_delay
+    }
+
+    # line_chart
+    view: by_year is {
+        group_by: yr
+        aggregate: total_flights
+        order_by: yr
+    }
+
+    # bar_chart
+    view: top_routes is {
+        group_by: route
+        aggregate: total_flights
+        order_by: total_flights desc
+        limit: 10
+    }
+
+    # dashboard
+    view: flight_report is {
+        aggregate: total_flights, avg_delay, pct_late
+        nest: by_airline, by_airport, by_year, top_routes
+    }
+}
+
+given:
+    # label="Airline" control=select suggest { query=airline_options dimension=carrier }
+    AIRLINE :: filter<string> is f''
+
+    # label="Airport" control=multiselect suggest { query=airport_options dimension=origin }
+    AIRPORT :: filter<string> is f''
+
+    # label="Distance (miles)" range_min=0 range_max=6000
+    DIST :: filter<number> is f''
+
+    query: airline_options is flights -> {
+    group_by: carrier
+}
+
+query: airport_options is flights -> {
+    group_by: origin
+}

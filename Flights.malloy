@@ -1,0 +1,193 @@
+
+##! experimental.givens
+##! experimental.access_modifiers
+
+##" NYC flight analysis 2025-2026 comparing two late-arrival prediction rules.
+
+#" NYC flight delays and model performance by airline, airport and year.
+#(agent) One row represents one flight. Late arrival means 15 minutes or more after schedule.
+#(agent) Always use the defined precision, recall and F1 measures.
+#(agent) Model evaluation excludes flights with missing departure or arrival delays.
+#(agent) Model A flags departure delays of 10 minutes or more. Model B uses 25 minutes or more.
+
+source: flights is duckdb.table('https://raw.githubusercontent.com/christophernava23-cpu/Malloy_assignment_4/main/nyc_flights_2025_2026.parquet') include {
+    public: carrier, origin, dest, distance
+    internal: arr_delay, dep_delay, `year`
+} extend {
+
+    dimension:
+        #" Arrival delay of 15 minutes or more.
+        is_late is arr_delay >= 15
+
+        #" Departure airport to destination airport.
+        route is concat(origin, ' to ', dest)
+
+        #" Calendar year of the flight.
+        yr is `year`
+
+    internal dimension:
+        eligible is arr_delay is not null and dep_delay is not null
+        rule_a is dep_delay >= 10
+        rule_b is dep_delay >= 25
+
+    measure:
+        #" Total number of flight records.
+        total_flights is count()
+
+        #" Number of flights with both delay values available.
+        evaluated_flights is count() { where: eligible }
+
+        #" Average recorded departure delay in minutes.
+        avg_delay is dep_delay.avg()
+
+        #" Average recorded arrival delay in minutes.
+        avg_arr_delay is arr_delay.avg()
+
+        #" Number of recorded arrivals at least 15 minutes late.
+        late_flights is count() { where: is_late }
+
+        #" Late arrivals divided by all flight records; null when empty.
+        # percent
+        pct_late is pick null when total_flights = 0 else late_flights / total_flights
+
+        #" Actual late arrivals among evaluated flights.
+        actual_late is count() { where: eligible and is_late }
+
+        #" Evaluated flights flagged by Model A.
+        alerts_a is count() { where: eligible and rule_a }
+
+        #" Evaluated flights flagged by Model B.
+        alerts_b is count() { where: eligible and rule_b }
+
+        #" Correct late-arrival alerts from Model A.
+        correct_a is count() { where: eligible and rule_a and is_late }
+
+        #" Correct late-arrival alerts from Model B.
+        correct_b is count() { where: eligible and rule_b and is_late }
+
+        #" Correct Model A alerts divided by all Model A alerts; null if none.
+        # percent
+        precision_a is pick null when alerts_a = 0 else correct_a / alerts_a
+
+        #" Correct Model B alerts divided by all Model B alerts; null if none.
+        # percent
+        precision_b is pick null when alerts_b = 0 else correct_b / alerts_b
+
+        #" Correct Model A alerts divided by actual late arrivals; null if none.
+        # percent
+        recall_a is pick null when actual_late = 0 else correct_a / actual_late
+
+        #" Correct Model B alerts divided by actual late arrivals; null if none.
+        # percent
+        recall_b is pick null when actual_late = 0 else correct_b / actual_late
+
+        #" Model A F1 score: twice correct alerts divided by alerts plus actual late arrivals.
+        # percent
+        f1_a is pick null when alerts_a + actual_late = 0 else 2 * correct_a / (alerts_a + actual_late)
+
+        #" Model B F1 score: twice correct alerts divided by alerts plus actual late arrivals.
+        # percent
+        f1_b is pick null when alerts_b + actual_late = 0 else 2 * correct_b / (alerts_b + actual_late)
+
+        #" Model B precision minus Model A precision.
+        # percent
+        precision_gap is precision_b - precision_a
+
+        #" Model B recall minus Model A recall.
+        # percent
+        recall_gap is recall_b - recall_a
+
+        #" Model B F1 score minus Model A F1 score.
+        # percent
+        f1_gap is f1_b - f1_a
+
+    #" Flight volume grouped by airline code.
+    # bar_chart
+    view: by_airline is {
+        group_by: carrier
+        aggregate: total_flights
+    }
+
+    #" Average departure delay grouped by origin airport.
+    # bar_chart
+    view: by_airport is {
+        group_by: origin
+        aggregate: avg_delay
+    }
+
+    #" Flight volume grouped by calendar year.
+    # line_chart
+    view: by_year is {
+        group_by: yr
+        aggregate: total_flights
+        order_by: yr
+    }
+
+    #" Ten routes with the highest flight volume.
+    # bar_chart
+    view: top_routes is {
+        group_by: route
+        aggregate: total_flights
+        order_by: total_flights desc
+        limit: 10
+    }
+
+    #" Overall flight volume, delays and late-arrival rate.
+    # dashboard
+    view: flight_report is {
+        aggregate: total_flights, avg_delay, pct_late
+        nest: by_airline, by_airport, by_year, top_routes
+    }
+
+    #" Overall comparison of the two prediction rules.
+    view: model_comparison is {
+        aggregate:
+            evaluated_flights,
+            precision_a,
+            precision_b,
+            recall_a,
+            recall_b,
+            f1_a,
+            f1_b,
+            precision_gap,
+            recall_gap,
+            f1_gap
+    }
+
+    #" Model performance compared across origin airports.
+    view: model_by_airport is {
+        group_by: origin
+        aggregate:
+            evaluated_flights,
+            precision_a,
+            precision_b,
+            recall_a,
+            recall_b,
+            f1_a,
+            f1_b,
+            precision_gap,
+            recall_gap,
+            f1_gap
+        order_by: f1_b desc
+    }
+}
+
+given:
+    # label="Airline" control=select suggest { query=airline_options dimension=carrier }
+    AIRLINE :: filter<string> is f''
+
+    # label="Airport" control=multiselect suggest { query=airport_options dimension=origin }
+    AIRPORT :: filter<string> is f''
+
+    # label="Distance (miles)" range_min=0 range_max=6000
+    DIST :: filter<number> is f''
+
+#" Available airline codes.
+query: airline_options is flights -> {
+    group_by: carrier
+}
+
+#" Available origin airport codes.
+query: airport_options is flights -> {
+    group_by: origin
+}
