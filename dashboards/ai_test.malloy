@@ -1,0 +1,32 @@
+import "../Flights.malloy"
+
+# Question 1: Which rule produces more reliable alerts?
+
+run: flights -> {
+    aggregate:
+        evaluated_flights,
+        precision_a,
+        precision_b,
+        precision_gap
+}
+
+# Question 2: Which rule catches more late arrivals?
+
+run: flights -> {
+    aggregate:
+        recall_a,
+        recall_b,
+        recall_gap
+}
+
+# Question 3: Which airport has the greatest F1 improvement?
+
+run: flights -> {
+    group_by: origin
+    aggregate:
+        evaluated_flights,
+        f1_a,
+        f1_b,
+        f1_gap
+    order_by: f1_gap desc
+}

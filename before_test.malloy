@@ -1,0 +1,7 @@
+import "model_before.malloy"
+
+run: flights -> {
+    aggregate:
+        precision_a,
+        precision_b
+}

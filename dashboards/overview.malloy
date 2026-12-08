@@ -2,7 +2,7 @@
 ##! experimental.givens
 import "../Flights.malloy"
 
-#" Compare two late-arrival prediction rules.
+#" This dashboard helps airline staff decide when to send late-flight alerts to passengers. Model A sends alerts at 10 minutes of departure delay, while Model B waits until 25 minutes. Precision measures how often alerts are correct. Recall measures how many late arrivals are caught. F1 balances both.
 
 # artifact { title="NYC Flight Model Evaluation" } dashboard { columns=6 }
 query: overview is flights -> {
